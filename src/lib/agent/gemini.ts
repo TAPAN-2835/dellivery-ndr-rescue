@@ -64,11 +64,31 @@ IMPORTANT DISAMBIGUATION:
 - "Yes, correct", "Haan sahi hai", "Haan, sahi hai", "हाँ, सही है", "ஆம், சரி", "aama sari" -> intent="confirm".
 - When the customer supplies a corrected pincode in follow-up (e.g. "Sorry, 411021 hai"), extract intent="provide_address" and slots.pincode="411021".`;
 
+function parseRetryDelayMs(res: Response, rawText: string): number | null {
+  const headerVal = res.headers.get("retry-after");
+  if (headerVal) {
+    const secs = Number(headerVal);
+    if (Number.isFinite(secs) && secs >= 0) {
+      return Math.min(65_000, Math.round(secs * 1000) + 500);
+    }
+  }
+  const match = rawText.match(/"retryDelay"\s*:\s*"([0-9]+(?:\.[0-9]+)?)s"/);
+  if (match?.[1]) {
+    const secs = Number(match[1]);
+    if (Number.isFinite(secs) && secs >= 0) {
+      return Math.min(65_000, Math.round(secs * 1000) + 500);
+    }
+  }
+  return null;
+}
+
 export interface GeminiProviderConfig {
   apiKey: string;
   model?: string;
   timeoutMs?: number;
   fetchFn?: typeof fetch;
+  maxAttempts?: number;
+  minIntervalMs?: number;
 }
 
 export class GeminiLlmProvider implements LlmProvider {
@@ -76,15 +96,20 @@ export class GeminiLlmProvider implements LlmProvider {
   private readonly model: string;
   private readonly timeoutMs: number;
   private readonly fetchFn: typeof fetch;
+  private readonly maxAttempts: number;
+  private readonly minIntervalMs: number;
+  private lastRequestAt = 0;
 
   constructor(config: GeminiProviderConfig) {
     if (!config.apiKey || !config.apiKey.trim()) {
       throw new GeminiNotConfiguredError();
     }
     this.apiKey = config.apiKey.trim();
-    this.model = config.model ?? "gemini-2.5-flash";
+    this.model = config.model ?? "gemini-3.1-flash-lite";
     this.timeoutMs = config.timeoutMs ?? 12_000;
     this.fetchFn = config.fetchFn ?? fetch;
+    this.maxAttempts = config.maxAttempts ?? 4;
+    this.minIntervalMs = config.minIntervalMs ?? 0;
   }
 
   async understand(req: LlmUnderstandRequest): Promise<LlmUnderstandResult> {
@@ -104,13 +129,13 @@ export class GeminiLlmProvider implements LlmProvider {
       active_language: req.activeLanguage,
       pending_action: req.pendingAction
         ? {
-            action: req.pendingAction.action,
-            date: req.pendingAction.date,
-            slot: req.pendingAction.slot,
-            has_line1: Boolean(req.pendingAction.line1),
-            has_landmark: Boolean(req.pendingAction.landmark),
-            pincode: req.pendingAction.pincode,
-          }
+          action: req.pendingAction.action,
+          date: req.pendingAction.date,
+          slot: req.pendingAction.slot,
+          has_line1: Boolean(req.pendingAction.line1),
+          has_landmark: Boolean(req.pendingAction.landmark),
+          pincode: req.pendingAction.pincode,
+        }
         : null,
       today_ist: req.todayIst,
       valid_dates_ist: req.validDatesIst,
@@ -129,77 +154,104 @@ export class GeminiLlmProvider implements LlmProvider {
     ].join("\n\n");
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const maxAttempts = this.maxAttempts;
+    let rawText = "";
 
-    try {
-      const res = await this.fetchFn(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: SYSTEM_INSTRUCTION }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: userPrompt }],
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (this.minIntervalMs > 0) {
+        const waitMs = this.lastRequestAt + this.minIntervalMs - Date.now();
+        if (waitMs > 0) {
+          await new Promise((r) => setTimeout(r, waitMs));
+        }
+      }
+      this.lastRequestAt = Date.now();
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+      let suggestedDelayMs: number | null = null;
+
+      try {
+        const res = await this.fetchFn(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: SYSTEM_INSTRUCTION }],
             },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json",
-            maxOutputTokens: 512,
-          },
-        }),
-        signal: controller.signal,
-      });
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: userPrompt }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+              maxOutputTokens: 512,
+            },
+          }),
+          signal: controller.signal,
+        });
 
-      const rawText = await res.text();
-      if (!res.ok) {
-        throw new GeminiApiError(
-          `Gemini API error (${res.status}): ${rawText.slice(0, 200)}`,
-          res.status
-        );
+        rawText = await res.text();
+        if (res.ok) {
+          break;
+        }
+
+        const retryable = [429, 500, 502, 503, 504].includes(res.status);
+        suggestedDelayMs = res.status === 429 ? parseRetryDelayMs(res, rawText) : null;
+        if (!retryable || attempt >= maxAttempts) {
+          throw new GeminiApiError(
+            `Gemini API error (${res.status}): ${rawText.slice(0, 600)}`,
+            res.status
+          );
+        }
+      } catch (err) {
+        if (err instanceof GeminiApiError) throw err;
+        if (attempt >= maxAttempts) throw err;
+      } finally {
+        clearTimeout(timer);
       }
 
-      const data = JSON.parse(rawText) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-        usageMetadata?: {
-          promptTokenCount?: number;
-          candidatesTokenCount?: number;
-        };
-      };
-
-      const textOutput =
-        data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-      if (!textOutput) {
-        throw new GeminiApiError("Gemini returned empty response");
-      }
-
-      // Strip accidental markdown fences if present
-      const jsonText = textOutput
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-
-      const parsedJson = JSON.parse(jsonText);
-      const validated = nluOutputSchema.parse(parsedJson);
-
-      return {
-        nlu: validated,
-        usage: {
-          promptTokens: data.usageMetadata?.promptTokenCount ?? 0,
-          outputTokens: data.usageMetadata?.candidatesTokenCount ?? 0,
-        },
-        latencyMs: Date.now() - start,
-        model: this.model,
-      };
-    } finally {
-      clearTimeout(timer);
+      const fallbackDelayMs = Math.round(400 * Math.pow(2, attempt - 1) + Math.random() * 250);
+      const delayMs = suggestedDelayMs ?? fallbackDelayMs;
+      await new Promise((r) => setTimeout(r, delayMs));
     }
+
+    const data = JSON.parse(rawText) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+      };
+    };
+
+    const textOutput =
+      data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+    if (!textOutput) {
+      throw new GeminiApiError("Gemini returned empty response");
+    }
+
+    // Strip accidental markdown fences if present
+    const jsonText = textOutput
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+
+    const parsedJson = JSON.parse(jsonText);
+    const validated = nluOutputSchema.parse(parsedJson);
+
+    return {
+      nlu: validated,
+      usage: {
+        promptTokens: data.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: data.usageMetadata?.candidatesTokenCount ?? 0,
+      },
+      latencyMs: Date.now() - start,
+      model: this.model,
+    };
   }
 }
