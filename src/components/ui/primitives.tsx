@@ -7,7 +7,7 @@ export function Skeleton({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("animate-pulse rounded-md bg-slate-200/70", className)}
+      className={cn("animate-pulse rounded-md bg-muted", className)}
       {...props}
     />
   );
@@ -33,7 +33,7 @@ export function TableHeader({
 }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <thead
-      className={cn("border-b border-slate-200 bg-slate-50/70", className)}
+      className={cn("border-b border-border bg-surface-elevated", className)}
       {...props}
     />
   );
@@ -58,7 +58,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "border-b border-slate-100 transition-colors hover:bg-slate-50/80",
+        "border-b border-border/70 transition-colors hover:bg-surface-elevated/80 data-[selected=true]:bg-primary-soft/60",
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "h-10 px-4 text-left align-middle text-xs font-medium text-slate-500 whitespace-nowrap",
+        "h-10 px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground whitespace-nowrap",
         className
       )}
       {...props}
@@ -87,8 +87,23 @@ export function TableCell({
 }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={cn("px-4 py-3 align-middle text-sm text-slate-700", className)}
+      className={cn("px-4 py-3 align-middle text-sm text-foreground/90", className)}
       {...props}
     />
   );
 }
+
+export const Select = React.forwardRef<
+  HTMLSelectElement,
+  React.SelectHTMLAttributes<HTMLSelectElement>
+>(({ className, ...props }, ref) => (
+  <select
+    ref={ref}
+    className={cn(
+      "h-9 rounded-md border border-input bg-surface px-3 text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50",
+      className
+    )}
+    {...props}
+  />
+));
+Select.displayName = "Select";
