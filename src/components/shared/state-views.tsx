@@ -12,22 +12,24 @@ export function SetupRequiredBanner({
 }) {
   if (missing === "database") {
     return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
+      <div className="rounded-lg border border-warning-border bg-warning-soft/70 p-4 text-sm text-foreground">
         <div className="flex items-start gap-3">
-          <Database className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <Database className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <div className="space-y-1.5 min-w-0">
-            <p className="font-medium">Supabase database not configured</p>
-            <p className="text-xs leading-relaxed text-amber-800">
+            <p className="font-semibold text-foreground">
+              Supabase database not configured
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
               No mock metrics or placeholder shipments are shown. Add{" "}
-              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+              <code className="rounded border border-warning-border bg-surface px-1 py-0.5 font-mono text-[11px] text-foreground">
                 NEXT_PUBLIC_SUPABASE_URL
               </code>
               ,{" "}
-              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+              <code className="rounded border border-warning-border bg-surface px-1 py-0.5 font-mono text-[11px] text-foreground">
                 NEXT_PUBLIC_SUPABASE_ANON_KEY
               </code>
               , and{" "}
-              <code className="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px]">
+              <code className="rounded border border-warning-border bg-surface px-1 py-0.5 font-mono text-[11px] text-foreground">
                 SUPABASE_SERVICE_ROLE_KEY
               </code>{" "}
               to <code className="font-mono text-[11px]">.env.local</code>, apply{" "}
@@ -55,13 +57,15 @@ export function ErrorBanner({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+      className="rounded-lg border border-danger-border bg-danger-soft/80 p-4 text-sm text-foreground"
     >
       <div className="flex items-start gap-3">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
         <div className="space-y-1">
-          <p className="font-medium">Unable to load live data</p>
-          <p className="text-xs text-red-700 font-mono break-all">{message}</p>
+          <p className="font-semibold text-danger">Unable to load live data</p>
+          <p className="text-xs text-muted-foreground font-mono break-all">
+            {message}
+          </p>
         </div>
       </div>
     </div>
@@ -81,11 +85,11 @@ export function EmptyState({
 }) {
   return (
     <Card className="flex flex-col items-center justify-center p-10 text-center">
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-elevated text-muted-foreground">
         {icon ?? <Inbox className="h-5 w-5" />}
       </div>
-      <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
         {description}
       </p>
       {action && <div className="mt-4">{action}</div>}
