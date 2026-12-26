@@ -52,7 +52,7 @@ export default async function VoiceCallsPage() {
     const { data: convs } = await supabase
       .from("conversations")
       .select("id,awb,language,state,reminder_count,outcome")
-      .in("state", ["AWAITING_CUSTOMER", "ESCALATED_OPS", "INITIAL"])
+      .in("state", ["REMINDER_SENT", "ESCALATED_OPS", "AWAITING_CUSTOMER", "INITIAL"])
       .order("updated_at", { ascending: false })
       .limit(10);
 

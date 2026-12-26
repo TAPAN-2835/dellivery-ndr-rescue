@@ -80,19 +80,22 @@ export function VoiceTriggerPanel({
   return (
     <div className="divide-y divide-border/70">
       {candidates.map((c) => {
+        const isNonResponsive =
+          c.state === "REMINDER_SENT" || c.state === "ESCALATED_OPS";
         const eligible =
           !c.optedOut &&
           !c.hasExistingCall &&
           c.reminderCount >= 1 &&
-          c.state !== "RESOLVED" &&
-          c.state !== "OPTED_OUT";
+          isNonResponsive;
         const statusLabel = c.optedOut
           ? "STOP opted out"
           : c.hasExistingCall
             ? "Already called"
             : c.reminderCount < 1
               ? "Needs 1 reminder first"
-              : "Eligible";
+              : !isNonResponsive
+                ? "Awaiting non-response"
+                : "Eligible";
 
         return (
           <div
