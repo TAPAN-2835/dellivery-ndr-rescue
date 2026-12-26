@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { PhoneCall, ShieldCheck } from "lucide-react";
+import { createSupabaseAdminClient } from "@/lib/db/admin";
 import { getVoiceCallMetrics, listVoiceCallJobs } from "@/lib/db/voice-queries";
 import { getIntegrationStatus } from "@/lib/env";
 import { formatDateTimeIst, humanizeLanguage } from "@/lib/utils";
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -25,6 +27,10 @@ import {
   SetupRequiredBanner,
 } from "@/components/shared/state-views";
 import { VoiceSignalOrb } from "@/components/reactbits-adapters/voice-orb";
+import {
+  VoiceTriggerPanel,
+  type VoiceCandidateConversation,
+} from "@/components/ops/voice-trigger-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +43,49 @@ export default async function VoiceCallsPage() {
   const configured = metricsRes.configured;
   const vm = metricsRes.data;
   const jobs = jobsRes.data;
+
+  // Fetch real open conversations so operators can trigger eligible voice fallback directly from UI
+  let candidates: VoiceCandidateConversation[] = [];
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const calledAwbs = new Set(jobs.map((j) => j.awb));
+    const { data: convs } = await supabase
+      .from("conversations")
+      .select("id,awb,language,state,reminder_count,outcome")
+      .in("state", ["AWAITING_CUSTOMER", "ESCALATED_OPS", "INITIAL"])
+      .order("updated_at", { ascending: false })
+      .limit(10);
+
+    const rows = convs ?? [];
+    const awbs = Array.from(new Set(rows.map((r) => r.awb as string)));
+    const shipMap = new Map<string, { brand_name: string; opted_out: boolean }>();
+    if (awbs.length > 0) {
+      const { data: ships } = await supabase
+        .from("shipments")
+        .select("awb,brand_name,opted_out")
+        .in("awb", awbs);
+      for (const s of ships ?? []) {
+        shipMap.set(s.awb as string, {
+          brand_name: s.brand_name as string,
+          opted_out: Boolean(s.opted_out),
+        });
+      }
+    }
+
+    candidates = rows.map((r) => {
+      const s = shipMap.get(r.awb as string);
+      return {
+        id: r.id as string,
+        awb: r.awb as string,
+        brandName: s?.brand_name ?? "—",
+        language: (r.language ?? "en") as string,
+        state: r.state as string,
+        reminderCount: Number(r.reminder_count ?? 0),
+        optedOut: Boolean(s?.opted_out),
+        hasExistingCall: calledAwbs.has(r.awb as string),
+      };
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -88,7 +137,10 @@ export default async function VoiceCallsPage() {
       <Card className="p-5 flex flex-col sm:flex-row items-center gap-6">
         <VoiceSignalOrb
           twilioConfigured={twilioReady}
-          activeCallsCount={Math.max(0, vm.initiated - vm.completed - vm.failed - vm.noAnswer - vm.busy)}
+          activeCallsCount={Math.max(
+            0,
+            vm.initiated - vm.completed - vm.failed - vm.noAnswer - vm.busy
+          )}
         />
         <div className="flex-1 w-full grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           <Metric label="Initiated" value={configured ? String(vm.initiated) : "—"} />
@@ -102,6 +154,22 @@ export default async function VoiceCallsPage() {
             value={vm.conversionRatePercent !== null ? `${vm.conversionRatePercent}%` : "—"}
           />
         </div>
+      </Card>
+
+      {/* Outbound Voice Trigger Queue */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Trigger Outbound Fallback</CardTitle>
+          <CardDescription>
+            Real open conversations — server enforces STOP opt-out, 1-reminder cap, brand voice flag, and 09:00–20:00 IST calling hours before dialing via Twilio.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <VoiceTriggerPanel
+            candidates={candidates}
+            twilioConfigured={twilioReady}
+          />
+        </CardContent>
       </Card>
 
       {configured && jobs.length > 0 ? (
@@ -120,6 +188,7 @@ export default async function VoiceCallsPage() {
                 <TableHead>Language</TableHead>
                 <TableHead>Attempts</TableHead>
                 <TableHead>Captured Intent</TableHead>
+                <TableHead>Details</TableHead>
                 <TableHead>Updated (IST)</TableHead>
               </TableRow>
             </TableHeader>
@@ -157,6 +226,9 @@ export default async function VoiceCallsPage() {
                   <TableCell className="text-xs text-foreground/85 capitalize">
                     {job.customerIntent?.replaceAll("_", " ") ?? "—"}
                   </TableCell>
+                  <TableCell className="max-w-[220px] truncate text-[11px] text-danger">
+                    {job.lastError ?? "—"}
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
                     {formatDateTimeIst(job.updatedAt)}
                   </TableCell>
@@ -169,7 +241,7 @@ export default async function VoiceCallsPage() {
         <EmptyState
           icon={<PhoneCall className="h-5 w-5" />}
           title="No voice fallback calls logged yet"
-          description="Eligible non-responsive shipments that exhaust their single chat reminder can be queued through POST /api/voice/trigger once Twilio is configured."
+          description="Eligible non-responsive shipments that exhaust their single chat reminder can be queued from the trigger panel above or POST /api/voice/trigger."
         />
       )}
     </div>

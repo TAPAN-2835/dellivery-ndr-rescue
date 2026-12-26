@@ -78,7 +78,7 @@ export async function listVoiceCallJobs(
   try {
     const { data, error } = await supabase
       .from("voice_call_jobs")
-      .select("id,awb,status,language,attempts,customer_intent,last_error,answered_at,updated_at")
+      .select("id,awb,status,language,attempts,customer_intent,error_message,answered_at,updated_at")
       .order("updated_at", { ascending: false })
       .limit(limit);
 
@@ -96,7 +96,7 @@ export async function listVoiceCallJobs(
         language: (row.language ?? "en") as string,
         attempts: Number(row.attempts ?? 0),
         customerIntent: (row.customer_intent ?? null) as string | null,
-        lastError: (row.last_error ?? null) as string | null,
+        lastError: (row.error_message ?? null) as string | null,
         answeredAt: (row.answered_at ?? null) as string | null,
         updatedAt: row.updated_at as string,
       })),
