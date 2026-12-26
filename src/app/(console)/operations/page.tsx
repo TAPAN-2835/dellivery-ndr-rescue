@@ -73,7 +73,7 @@ export default async function RescueOperationsPage() {
         />
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">

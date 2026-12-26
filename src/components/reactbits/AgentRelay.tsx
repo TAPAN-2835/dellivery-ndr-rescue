@@ -15,7 +15,7 @@ export interface AgentRelayProps {
   defaultValue?: string;
   onChange?: (id: string) => void;
   label?: string;
-  width?: number;
+  width?: number | string;
   spacing?: number;
   duration?: number;
   showTasks?: boolean;
@@ -133,7 +133,7 @@ export default function AgentRelay({
     ({ '--ar-tint': colored && a?.color ? a.color : 'var(--ar-fg)' }) as CSSProperties;
   return (
     <div
-      className={`[--ar-card:light-dark(#fff,#19191b)] [--ar-fg:light-dark(#19191b,#fafafa)] [--ar-mute:light-dark(#69696f,#a6a6ae)] [--ar-shadow:0_0_0_1px_light-dark(#14142110,transparent),0_2px_6px_light-dark(#14142109,transparent)] text-[color:var(--ar-fg)] flex items-center max-w-full text-[14px] tracking-[-.02em] ${className}`}
+      className={`[--ar-card:var(--surface)] [--ar-fg:var(--foreground)] [--ar-mute:var(--muted-foreground)] [--ar-shadow:0_0_0_1px_var(--border),0_2px_6px_rgba(0,0,0,0.03)] text-[color:var(--ar-fg)] flex items-center max-w-full text-[14px] tracking-[-.02em] ${className}`}
       style={{ width, gap: 0, ...styleFor(selected) }}
       role="radiogroup"
       aria-label="Assign to agent"
@@ -155,7 +155,7 @@ export default function AgentRelay({
           ))}
         </svg>
         {label && (
-          <span className="absolute top-[calc(100%+8px)] text-[12px] leading-[16px] font-medium max-w-full truncate text-[color:var(--ar-mute)]">
+          <span className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+8px)] text-[11px] leading-[16px] font-medium whitespace-nowrap text-center text-[color:var(--ar-mute)]">
             {label}
           </span>
         )}
