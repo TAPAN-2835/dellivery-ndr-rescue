@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { getIntegrationStatus } from "@/lib/env";
-import { getOpsDashboardMetrics } from "@/lib/db/ops-queries";
+import { getShellMeta } from "@/lib/db/ops-queries";
 import { createSupabaseServerClient } from "@/lib/db/server";
 
 export const dynamic = "force-dynamic";
@@ -16,14 +16,12 @@ export default async function ConsoleLayout({
   let operatorEmail: string | null = null;
 
   try {
-    const [metricsRes, supabase] = await Promise.all([
-      getOpsDashboardMetrics(),
+    const [shellMeta, supabase] = await Promise.all([
+      getShellMeta(),
       createSupabaseServerClient(),
     ]);
-    if (metricsRes.configured && !metricsRes.error) {
-      pendingInterventions = metricsRes.data.pendingHumanInterventions;
-      brands = metricsRes.data.brandCounts.map((b) => b.brandName);
-    }
+    pendingInterventions = shellMeta.pendingInterventions;
+    brands = shellMeta.brands;
     if (supabase) {
       const { data } = await supabase.auth.getUser();
       operatorEmail = data.user?.email ?? null;

@@ -10,6 +10,7 @@ import {
   CheckCheck,
   CheckCircle2,
   Clock,
+  LayoutDashboard,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -246,8 +247,17 @@ export function ChatWindow({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium sm:inline-flex">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[10px] font-medium hover:bg-white/20 transition-colors"
+              title="Back to Operations Dashboard"
+              aria-label="Back to Operations Dashboard"
+            >
+              <LayoutDashboard className="h-3 w-3" />
+              <span className="hidden sm:inline">Dashboard</span>
+            </Link>
+            <span className="hidden rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium md:inline-flex">
               {humanizeLanguage(conversation.language)}
             </span>
             <ThemeToggle className="h-7 w-7 border-white/20 bg-white/10 text-primary-foreground hover:bg-white/20" />

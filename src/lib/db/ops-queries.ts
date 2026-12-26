@@ -595,3 +595,34 @@ export async function listAttentionItems(
     };
   }
 }
+
+/**
+ * Lightweight shell metadata query (no full 2,000-row table scans on every nav click).
+ */
+export async function getShellMeta(): Promise<{
+  pendingInterventions: number;
+  brands: string[];
+}> {
+  const supabase = createSupabaseAdminClient();
+  if (!supabase) return { pendingInterventions: 0, brands: [] };
+
+  try {
+    const [pendingRes, brandsRes] = await Promise.all([
+      supabase
+        .from("conversations")
+        .select("id", { count: "exact", head: true })
+        .or("needs_human.eq.true,control_mode.eq.human,state.eq.ESCALATED_OPS"),
+      supabase
+        .from("brand_configs")
+        .select("brand_name")
+        .order("brand_name", { ascending: true }),
+    ]);
+
+    return {
+      pendingInterventions: pendingRes.count ?? 0,
+      brands: (brandsRes.data ?? []).map((b) => b.brand_name as string),
+    };
+  } catch {
+    return { pendingInterventions: 0, brands: [] };
+  }
+}

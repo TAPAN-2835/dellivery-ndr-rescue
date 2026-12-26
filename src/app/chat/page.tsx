@@ -98,6 +98,14 @@ export default async function ChatIndexPage({
 
   return (
     <div className="min-h-dvh flex flex-col items-center justify-center bg-background p-4 sm:p-6 relative">
+      <div className="absolute left-4 top-4">
+        <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+          <Link href="/dashboard">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Dashboard
+          </Link>
+        </Button>
+      </div>
       <div className="absolute right-4 top-4">
         <ThemeToggle />
       </div>
@@ -138,11 +146,11 @@ export default async function ChatIndexPage({
           <div className="border-t border-border pt-4 flex items-center justify-between text-xs text-muted-foreground">
             <span>Multilingual AI · EN / HI / Hinglish / TA</span>
             <Link
-              href="/shipments"
+              href="/dashboard"
               className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
             >
               <ArrowLeft className="h-3 w-3" />
-              Ops Console
+              Dashboard
             </Link>
           </div>
         </Card>

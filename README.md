@@ -120,7 +120,13 @@ See [.env.example](.env.example):
 
 ### Operator Account Setup (Test Login)
 
-No passwords are stored in this repository. To sign in at `/login` for human takeover, TMS sync, and brand configuration:
+A scoped non-admin **Reviewer Demo Account** is pre-provisioned on the live deployment and surfaced on `/login` for quick evaluation of human takeover, inbox, and shipment inspection:
+
+| Role | Email | Password |
+|---|---|---|
+| `operator` (demo reviewer) | `reviewer@dellivery.example` | `DelliveryOps2026!` |
+
+For full `admin` setup (brand configs, TMS sync, your own instance):
 1. Create an operator user in **Supabase Dashboard → Authentication → Users** (email + password, email confirmed).
 2. Insert a matching active row in `public.ops_users`:
    ```sql

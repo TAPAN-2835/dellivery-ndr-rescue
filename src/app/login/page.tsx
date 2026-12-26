@@ -113,6 +113,31 @@ export default function OperatorLoginPage() {
           </Button>
         </form>
 
+        <div className="rounded-lg border border-border bg-surface-elevated p-3 space-y-2 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground">Reviewer Demo Access</span>
+            <span className="font-mono text-[10px] text-muted-foreground">operator</span>
+          </div>
+          <p className="font-mono text-[11px] text-muted-foreground leading-relaxed">
+            reviewer@dellivery.example
+            <br />
+            DelliveryOps2026!
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full h-8 text-xs"
+            disabled={loading}
+            onClick={() => {
+              setEmail("reviewer@dellivery.example");
+              setPassword("DelliveryOps2026!");
+            }}
+          >
+            Fill Demo Credentials
+          </Button>
+        </div>
+
         <div className="border-t border-border pt-3.5 flex items-center justify-between text-xs text-muted-foreground">
           <span>Required for takeover &amp; TMS sync</span>
           <Link

@@ -40,7 +40,7 @@ export default async function ChatConversationPage({
               </Link>
             </Button>
             <Button asChild size="sm">
-              <Link href="/conversations">Ops Console</Link>
+              <Link href="/dashboard">Dashboard</Link>
             </Button>
           </div>
         </Card>

@@ -13,17 +13,14 @@ import {
   Wallet,
 } from "lucide-react";
 import {
-  getOpsDashboardMetrics,
   getRecentOperationalActivity,
+  getShellMeta,
   listAttentionItems,
 } from "@/lib/db/ops-queries";
 import { getAdvancedAnalytics } from "@/lib/db/analytics-queries";
 import { getVoiceCallMetrics } from "@/lib/db/voice-queries";
 import { getIntegrationStatus } from "@/lib/env";
-import {
-  humanizeLanguage,
-  humanizeReasonCode,
-} from "@/lib/utils";
+import { humanizeLanguage, humanizeReasonCode } from "@/lib/utils";
 import {
   Card,
   CardContent,
@@ -57,17 +54,19 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [result, analyticsRes, voiceRes, activityRes, attentionRes] =
+  // Single consolidated analytics scan instead of duplicate full-table fetches
+  const [analyticsRes, voiceRes, activityRes, attentionRes, shellMeta] =
     await Promise.all([
-      getOpsDashboardMetrics(),
       getAdvancedAnalytics({}),
       getVoiceCallMetrics(),
       getRecentOperationalActivity(8),
       listAttentionItems(6),
+      getShellMeta(),
     ]);
 
-  const { configured, data: m, error } = result;
+  const { configured, error } = analyticsRes;
   const analytics = analyticsRes.data.summary;
+  const k = analytics.kpis;
   const vm = voiceRes.data;
   const twilioReady = getIntegrationStatus().twilioConfigured;
   const activity = activityRes.data;
@@ -84,17 +83,23 @@ export default async function DashboardPage() {
     value: o.count,
   }));
 
-  const reasonChartData = m.reasonDistribution.map((r) => ({
-    label: humanizeReasonCode(r.reasonCode)
+  const reasonChartData = analytics.byReason.map((r) => ({
+    label: humanizeReasonCode(r.key)
       .replace("Customer ", "")
       .replace("Requested", ""),
-    value: r.count,
+    value: r.total,
   }));
 
   const languageChartData = analytics.byLanguage.map((l) => ({
     label: humanizeLanguage(l.key),
     value: l.total,
   }));
+
+  const resolvedCount = k.rescuedShipments + k.confirmedRtoShipments;
+  const optedOutEntry = analytics.outcomesDistribution.find(
+    (o) => o.label === "opt_out"
+  );
+  const optedOutCount = optedOutEntry?.count ?? 0;
 
   return (
     <div className="space-y-6">
@@ -131,10 +136,10 @@ export default async function DashboardPage() {
         <MotionStaggerItem>
           <HeroKpiCard
             label="Total NDR Shipments"
-            numericValue={configured ? m.totalShipments : null}
+            numericValue={configured ? k.totalNdrShipments : null}
             subtitle={
               configured
-                ? `${m.openNdrs.toLocaleString("en-IN")} currently open`
+                ? `${k.unresolvedShipments.toLocaleString("en-IN")} currently unresolved`
                 : "Connect Supabase to load"
             }
             icon={<Package className="h-4 w-4" />}
@@ -143,7 +148,7 @@ export default async function DashboardPage() {
         <MotionStaggerItem>
           <HeroKpiCard
             label="Successfully Rescued"
-            numericValue={configured ? analytics.kpis.rescuedShipments : null}
+            numericValue={configured ? k.rescuedShipments : null}
             subtitle="Verified TMS write-backs only"
             icon={<CheckCircle2 className="h-4 w-4" />}
             tone="success"
@@ -152,7 +157,7 @@ export default async function DashboardPage() {
         <MotionStaggerItem>
           <HeroKpiCard
             label="Rescue Percentage"
-            numericValue={m.rescueRatePercent}
+            numericValue={k.rescuePercent}
             suffix="%"
             decimals={1}
             subtitle="Target: > 70% re-attempt success"
@@ -179,15 +184,15 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <CompactMetric
           label="Customers Contacted"
-          value={configured ? m.contactedConversations.toLocaleString("en-IN") : "—"}
-          meta={`${configured ? m.resolvedConversations : "—"} resolved`}
+          value={configured ? k.contactedCustomers.toLocaleString("en-IN") : "—"}
+          meta={`${configured ? resolvedCount : "—"} resolved`}
           icon={<MessageSquare className="h-3.5 w-3.5 text-primary" />}
         />
         <CompactMetric
           label="Avg Time to Resolve"
           value={
-            m.avgTimeToResolveMinutes !== null
-              ? `${m.avgTimeToResolveMinutes} min`
+            k.avgResolutionMinutes !== null
+              ? `${k.avgResolutionMinutes} min`
               : "—"
           }
           meta="Target < 120 min median"
@@ -195,26 +200,26 @@ export default async function DashboardPage() {
         />
         <CompactMetric
           label="Human Attention"
-          value={configured ? m.pendingHumanInterventions.toLocaleString("en-IN") : "—"}
-          meta={m.pendingHumanInterventions > 0 ? "Action required" : "Queue clear"}
+          value={configured ? shellMeta.pendingInterventions.toLocaleString("en-IN") : "—"}
+          meta={shellMeta.pendingInterventions > 0 ? "Action required" : "Queue clear"}
           icon={
             <ShieldAlert
               className={`h-3.5 w-3.5 ${
-                m.pendingHumanInterventions > 0 ? "text-accent" : "text-muted-foreground"
+                shellMeta.pendingInterventions > 0 ? "text-accent" : "text-muted-foreground"
               }`}
             />
           }
         />
         <CompactMetric
           label="Confirmed RTO"
-          value={configured ? m.rtoCount.toLocaleString("en-IN") : "—"}
-          meta={`${configured ? m.optedOutCount : "—"} STOP opt-outs`}
+          value={configured ? k.confirmedRtoShipments.toLocaleString("en-IN") : "—"}
+          meta={`${configured ? optedOutCount : "—"} STOP opt-outs`}
           icon={<RotateCcw className="h-3.5 w-3.5 text-danger" />}
         />
       </div>
 
       {/* Primary Charts */}
-      {configured && m.totalShipments > 0 ? (
+      {configured && k.totalNdrShipments > 0 ? (
         <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-7">
