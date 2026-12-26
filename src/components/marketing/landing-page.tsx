@@ -23,6 +23,7 @@ import { LandingHeroAtmosphere } from "@/components/reactbits-adapters/landing-h
 import { LandingMaskedHeadline } from "@/components/reactbits-adapters/landing-masked-headline";
 import { LandingMagicBento } from "@/components/reactbits-adapters/landing-magic-bento";
 import { LandingPillNav } from "@/components/reactbits-adapters/landing-pill-nav";
+import { LandingLenis } from "@/components/marketing/landing-lenis";
 
 const WORKFLOW_STEPS = [
   {
@@ -65,6 +66,7 @@ export function LandingPage() {
 
   return (
     <div id="top" className="min-h-screen bg-background text-foreground">
+      <LandingLenis />
       {/* Navigation — Proper centered 3-zone header with PillNav */}
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-8 lg:grid-cols-[1fr_auto_1fr]">
@@ -371,6 +373,7 @@ export function LandingPage() {
         <div className="mx-auto max-w-4xl px-5 pb-20 sm:px-8">
           <ScrollStack
             useWindowScroll
+            smoothScroll={false}
             itemDistance={64}
             itemStackDistance={22}
             stackPosition="16%"

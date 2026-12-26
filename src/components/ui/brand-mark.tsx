@@ -23,7 +23,7 @@ export function BrandMark({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center bg-primary text-primary-foreground shadow-[0_2px_8px_-2px_rgba(25,60,53,0.4),inset_0_1px_0_rgba(255,255,255,0.16)]",
+        "group inline-flex shrink-0 items-center justify-center bg-primary text-primary-foreground shadow-[0_2px_8px_-2px_rgba(25,60,53,0.38),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-200 hover:scale-[1.03]",
         box,
         className
       )}
