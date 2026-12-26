@@ -16,6 +16,12 @@ const ESCALATE_AFTER_MINUTES = 60;
  */
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret && process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { error: "CRON_SECRET is not configured" },
+      { status: 503 }
+    );
+  }
   if (cronSecret) {
     const auth = request.headers.get("authorization");
     if (auth !== `Bearer ${cronSecret}`) {

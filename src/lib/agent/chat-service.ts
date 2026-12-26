@@ -4,6 +4,7 @@ import { loadBrandPolicyFromSupabase } from "@/lib/brands/supabase-provider";
 import {
   getEvalConversationStore,
   getEvalSessionRegistry,
+  resolveEvalSession,
 } from "./eval-registry";
 import { GeminiLlmProvider } from "./gemini";
 import { NdrConversationOrchestrator } from "./orchestrator";
@@ -47,14 +48,16 @@ export async function loadPublicChatConversation(
  * Construct the shared NdrConversationOrchestrator for customer chat turns.
  * Uses the EXACT same orchestrator, tools, and Gemini provider as eval routes.
  */
-export function buildChatOrchestrator(conversationId: string): {
+export async function buildChatOrchestrator(conversationId: string): Promise<{
   orchestrator: NdrConversationOrchestrator;
-} {
+}> {
   const env = getServerEnv();
   if (!env.GEMINI_API_KEY) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
-  const tmsApiKey = resolveTmsKeyForConversation(conversationId);
+  const evalSession = await resolveEvalSession(conversationId);
+  const tmsApiKey = evalSession?.tmsApiKey ?? resolveTmsKeyForConversation(conversationId);
+  const tmsBaseUrl = evalSession?.tmsBaseUrl ?? env.TMS_BASE_URL;
   if (!tmsApiKey) {
     throw new Error(
       "TMS_API_KEY is not configured for this conversation"
@@ -63,7 +66,7 @@ export function buildChatOrchestrator(conversationId: string): {
 
   const tmsClient = new DelliveryTmsClient({
     apiKey: tmsApiKey,
-    baseUrl: env.TMS_BASE_URL,
+    baseUrl: tmsBaseUrl,
     writebackStore: new SupabaseWritebackStore(() => createSupabaseAdminClient()),
     timeoutMs: 10_000,
     maxRetries: 2,

@@ -152,7 +152,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const origin = new URL(request.url).origin;
+  const webhookBase = process.env.TWILIO_WEBHOOK_BASE_URL?.trim().replace(/\/+$/, "");
+  const origin = webhookBase || new URL(request.url).origin;
   const provider = new TwilioVoiceProvider({
     accountSid: env.TWILIO_ACCOUNT_SID,
     authToken: env.TWILIO_AUTH_TOKEN,

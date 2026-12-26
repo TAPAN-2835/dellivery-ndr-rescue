@@ -69,7 +69,7 @@ export async function POST(
   }
 
   try {
-    const { orchestrator } = buildChatOrchestrator(id);
+    const { orchestrator } = await buildChatOrchestrator(id);
     const turn = await orchestrator.handleCustomerMessage(id, parsed.data.text);
 
     if (dedupeKey) {
