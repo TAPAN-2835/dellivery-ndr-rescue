@@ -61,42 +61,79 @@ export class TwilioVoiceProvider implements VoiceProvider {
     input: InitiateVoiceCallInput
   ): Promise<InitiateVoiceCallResult> {
     const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(this.accountSid)}/Calls.json`;
-    const form = new URLSearchParams();
-    form.set("To", input.toPhone.startsWith("+") ? input.toPhone : `+91${input.toPhone.replace(/\D/g, "")}`);
-    form.set("From", this.fromPhoneNumber);
-    form.set("Url", input.twimlUrl);
-    form.set("StatusCallback", input.statusCallbackUrl);
-    form.set("StatusCallbackMethod", "POST");
-    form.set("StatusCallbackEvent", "initiated");
-    form.append("StatusCallbackEvent", "ringing");
-    form.append("StatusCallbackEvent", "answered");
-    form.append("StatusCallbackEvent", "completed");
+    const toE164 = input.toPhone.startsWith("+")
+      ? input.toPhone
+      : `+91${input.toPhone.replace(/\D/g, "")}`;
 
     const authHeader = Buffer.from(
       `${this.accountSid}:${this.authToken}`
     ).toString("base64");
 
-    const res = await this.fetchFn(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        "Content-Type": "application/x-www-form-urlencoded",
+    const attempts: Array<() => URLSearchParams> = [
+      () => {
+        const f = new URLSearchParams();
+        f.set("To", toE164);
+        f.set("From", this.fromPhoneNumber);
+        f.set("Url", input.twimlUrl);
+        f.set("StatusCallback", input.statusCallbackUrl);
+        f.set("StatusCallbackMethod", "POST");
+        f.set("StatusCallbackEvent", "initiated");
+        f.append("StatusCallbackEvent", "ringing");
+        f.append("StatusCallbackEvent", "answered");
+        f.append("StatusCallbackEvent", "completed");
+        return f;
       },
-      body: form.toString(),
-    });
+      () => {
+        const f = new URLSearchParams();
+        f.set("To", toE164);
+        f.set("From", this.fromPhoneNumber);
+        f.set("Url", input.twimlUrl);
+        f.set("StatusCallback", input.statusCallbackUrl);
+        f.set("StatusCallbackMethod", "POST");
+        return f;
+      },
+      () => {
+        const f = new URLSearchParams();
+        f.set("To", toE164);
+        f.set("From", this.fromPhoneNumber);
+        f.set("Url", input.twimlUrl);
+        return f;
+      },
+    ];
 
-    const rawText = await res.text();
-    const json = rawText ? (JSON.parse(rawText) as { sid?: string; status?: string; message?: string }) : {};
-    if (!res.ok || !json.sid) {
-      throw new Error(
-        json.message ?? `Twilio call initiation failed (${res.status})`
-      );
+    let lastErr = "Twilio call initiation failed";
+    for (let i = 0; i < attempts.length; i++) {
+      const form = attempts[i]!();
+      const res = await this.fetchFn(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+      });
+
+      const rawText = await res.text();
+      const json = rawText
+        ? (JSON.parse(rawText) as { sid?: string; status?: string; message?: string })
+        : {};
+
+      if (res.ok && json.sid) {
+        return {
+          provider: this.name,
+          providerCallSid: json.sid,
+          status: json.status ?? "queued",
+        };
+      }
+
+      lastErr = json.message ?? `Twilio call initiation failed (${res.status})`;
+      const isTrialParamLimit =
+        res.status === 400 && /trial accounts|disallowed parameters/i.test(lastErr);
+      if (!isTrialParamLimit || i === attempts.length - 1) {
+        throw new Error(lastErr);
+      }
     }
 
-    return {
-      provider: this.name,
-      providerCallSid: json.sid,
-      status: json.status ?? "queued",
-    };
+    throw new Error(lastErr);
   }
 }
