@@ -5,8 +5,8 @@ import {
   evalCreateConversationResponseSchema,
 } from "@/lib/schemas/conversation";
 import {
-  buildEvalOrchestrator,
-  getEvalSessionRegistry,
+  resolveEvalNdrAndOrchestrator,
+  saveEvalSession,
 } from "@/lib/agent/eval-registry";
 import { TmsApiError } from "@/lib/tms";
 
@@ -46,11 +46,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { orchestrator, tmsClient } = buildEvalOrchestrator(
-      parsed.data.tms_api_key
-    );
-
-    const ndr = await tmsClient.getNdrByAwb(parsed.data.awb);
+    const { orchestrator, tmsClient, tmsBaseUrl, ndr } =
+      await resolveEvalNdrAndOrchestrator(
+        parsed.data.awb,
+        parsed.data.tms_api_key
+      );
     if (!ndr) {
       return NextResponse.json(
         { error: `No NDR found for AWB ${parsed.data.awb}` },
@@ -78,8 +78,9 @@ export async function POST(request: Request) {
       },
     });
 
-    getEvalSessionRegistry().set(result.conversationId, {
+    await saveEvalSession(result.conversationId, {
       tmsApiKey: parsed.data.tms_api_key,
+      tmsBaseUrl,
       awb: ndr.awb,
       createdAt: Date.now(),
     });

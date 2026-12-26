@@ -9,7 +9,7 @@ const serverEnvSchema = z.object({
   TMS_BASE_URL: z
     .string()
     .url()
-    .default("https://d2fx6o52qv8n2b.cloudfront.net"),
+    .default("https://em6eedf3kv.ap-south-1.awsapprunner.com"),
   TMS_API_KEY: z.string().min(1).optional(),
   ENABLE_EVAL_ENDPOINTS: z
     .enum(["true", "false"])

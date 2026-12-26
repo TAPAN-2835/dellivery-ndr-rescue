@@ -6,7 +6,7 @@ import {
 } from "@/lib/schemas/conversation";
 import {
   buildEvalOrchestrator,
-  getEvalSessionRegistry,
+  resolveEvalSession,
 } from "@/lib/agent/eval-registry";
 import { TmsApiError } from "@/lib/tms";
 
@@ -58,7 +58,7 @@ export async function POST(
     );
   }
 
-  const session = getEvalSessionRegistry().get(id);
+  const session = await resolveEvalSession(id);
   if (!session) {
     return NextResponse.json(
       { error: "Eval conversation session not found" },
@@ -67,7 +67,10 @@ export async function POST(
   }
 
   try {
-    const { orchestrator } = buildEvalOrchestrator(session.tmsApiKey);
+    const { orchestrator } = buildEvalOrchestrator(
+      session.tmsApiKey,
+      session.tmsBaseUrl
+    );
     const result = await orchestrator.handleCustomerMessage(
       id,
       parsed.data.text
