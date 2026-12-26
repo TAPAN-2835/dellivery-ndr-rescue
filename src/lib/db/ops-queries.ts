@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "./admin";
+import { fetchAllRows } from "./pagination";
 import { computeDashboardMetrics } from "./metrics";
 import type {
   ConversationRow,
@@ -60,41 +61,40 @@ export async function getOpsDashboardMetrics(): Promise<
 
   try {
     const [shipRes, convRes] = await Promise.all([
-      supabase
-        .from("shipments")
-        .select("reason_code,brand_name,tms_status,ndr_status,opted_out"),
-      supabase
-        .from("conversations")
-        .select(
-          "state,outcome,needs_human,control_mode,first_outbound_at,resolved_at"
-        ),
+      fetchAllRows<{
+        reason_code: NdrReasonCode;
+        brand_name: string;
+        tms_status: string;
+        ndr_status: string;
+        opted_out: boolean;
+      }>(
+        supabase,
+        "shipments",
+        "reason_code,brand_name,tms_status,ndr_status,opted_out"
+      ),
+      fetchAllRows<{
+        state: string;
+        outcome: string | null;
+        needs_human: boolean;
+        control_mode: string;
+        first_outbound_at: string | null;
+        resolved_at: string | null;
+      }>(
+        supabase,
+        "conversations",
+        "state,outcome,needs_human,control_mode,first_outbound_at,resolved_at"
+      ),
     ]);
 
     const err = shipRes.error || convRes.error;
     if (err) {
-      return { configured: true, data: EMPTY_METRICS, error: err.message };
+      return { configured: true, data: EMPTY_METRICS, error: err };
     }
 
     return {
       configured: true,
       error: null,
-      data: computeDashboardMetrics(
-        (shipRes.data ?? []) as Array<{
-          reason_code: NdrReasonCode;
-          brand_name: string;
-          tms_status: string;
-          ndr_status: string;
-          opted_out: boolean;
-        }>,
-        (convRes.data ?? []) as Array<{
-          state: string;
-          outcome: string | null;
-          needs_human: boolean;
-          control_mode: string;
-          first_outbound_at: string | null;
-          resolved_at: string | null;
-        }>
-      ),
+      data: computeDashboardMetrics(shipRes.data, convRes.data),
     };
   } catch (err) {
     return {

@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdminClient } from "./admin";
+import { fetchAllRows } from "./pagination";
 import {
   computeAdvancedAnalytics,
   type AnalyticsConversationRecord,
@@ -36,22 +37,26 @@ export async function getAdvancedAnalytics(
 
   try {
     const [shipRes, convRes, wbRes, voiceRes, brandRes] = await Promise.all([
-      supabase
-        .from("shipments")
-        .select(
-          "awb,ndr_id,brand_name,reason_code,attempted_at,tms_status,ndr_status,opted_out,preferred_language,address_city,address_pincode,customer_phone_masked"
-        ),
-      supabase
-        .from("conversations")
-        .select(
-          "id,awb,language,state,control_mode,outcome,reminder_count,first_outbound_at,last_message_at,resolved_at,total_prompt_tokens,total_output_tokens,estimated_cost_inr"
-        ),
-      supabase
-        .from("tms_writebacks")
-        .select("awb,action,status,idempotency_key"),
-      supabase
-        .from("voice_call_jobs")
-        .select("awb,status,customer_intent,answered_at"),
+      fetchAllRows<AnalyticsShipmentRecord>(
+        supabase,
+        "shipments",
+        "awb,ndr_id,brand_name,reason_code,attempted_at,tms_status,ndr_status,opted_out,preferred_language,address_city,address_pincode,customer_phone_masked"
+      ),
+      fetchAllRows<AnalyticsConversationRecord>(
+        supabase,
+        "conversations",
+        "id,awb,language,state,control_mode,outcome,reminder_count,first_outbound_at,last_message_at,resolved_at,total_prompt_tokens,total_output_tokens,estimated_cost_inr"
+      ),
+      fetchAllRows<AnalyticsWritebackRecord>(
+        supabase,
+        "tms_writebacks",
+        "awb,action,status,idempotency_key"
+      ),
+      fetchAllRows<AnalyticsVoiceJobRecord>(
+        supabase,
+        "voice_call_jobs",
+        "awb,status,customer_intent,answered_at"
+      ),
       supabase
         .from("brand_configs")
         .select("brand_name")
@@ -63,18 +68,16 @@ export async function getAdvancedAnalytics(
       return {
         configured: true,
         data: { summary: EMPTY_SUMMARY, brands: [] },
-        error: criticalErr.message,
+        error: criticalErr,
       };
     }
 
     const summary = computeAdvancedAnalytics({
-      shipments: (shipRes.data ?? []) as unknown as AnalyticsShipmentRecord[],
-      conversations: (convRes.data ?? []) as unknown as AnalyticsConversationRecord[],
-      writebacks: (wbRes.data ?? []) as unknown as AnalyticsWritebackRecord[],
+      shipments: shipRes.data,
+      conversations: convRes.data,
+      writebacks: wbRes.data,
       // voice_call_jobs may not exist until migration 0002 is applied
-      voiceJobs: voiceRes.error
-        ? []
-        : ((voiceRes.data ?? []) as unknown as AnalyticsVoiceJobRecord[]),
+      voiceJobs: voiceRes.error ? [] : voiceRes.data,
       filters,
     });
 
