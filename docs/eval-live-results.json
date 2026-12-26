@@ -1,0 +1,61 @@
+{
+  "mode": "live_gemini",
+  "model": "gemini-3.1-flash-lite",
+  "totalConversations": 300,
+  "outcomeCorrect": 300,
+  "intentCorrect": 300,
+  "workflowCorrect": 262,
+  "structuredFieldsCorrect": 300,
+  "languageConsistent": 278,
+  "tmsActionCorrect": 300,
+  "incorrectActions": 0,
+  "optOutTotal": 15,
+  "optOutCompliant": 15,
+  "unsupportedPromises": 0,
+  "totalPromptTokens": 627710,
+  "totalOutputTokens": 63576,
+  "totalEstimatedCostInr": 29.1693,
+  "rescuedCount": 183,
+  "costPerRescuedInr": 0.1594,
+  "byLanguage": {
+    "en": {
+      "total": 94,
+      "passed": 94
+    },
+    "hinglish": {
+      "total": 88,
+      "passed": 88
+    },
+    "hi": {
+      "total": 69,
+      "passed": 69
+    },
+    "ta": {
+      "total": 49,
+      "passed": 49
+    }
+  },
+  "byReason": {
+    "ADDRESS_ISSUE": {
+      "total": 70,
+      "passed": 70
+    },
+    "CUSTOMER_NOT_REACHABLE": {
+      "total": 101,
+      "passed": 101
+    },
+    "CUSTOMER_REFUSED": {
+      "total": 45,
+      "passed": 45
+    },
+    "FUTURE_DELIVERY_REQUESTED": {
+      "total": 47,
+      "passed": 47
+    },
+    "COD_NOT_READY": {
+      "total": 37,
+      "passed": 37
+    }
+  },
+  "failures": []
+}
